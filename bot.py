@@ -1,6 +1,9 @@
 import json
 import os
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+
 from dotenv import load_dotenv
 from google import genai
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -17,10 +20,25 @@ STATE_FILE = Path("state.json")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 
+def start_health_server() -> None:
+    port = int(os.environ.get("PORT", "10000"))
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+
+        def log_message(self, format: str, *args) -> None:
+            return
+
+    server = HTTPServer(("0.0.0.0", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
 def load_state() -> dict:
     if STATE_FILE.exists():
         return json.loads(STATE_FILE.read_text(encoding="utf-8"))
-    # Chelenj qaysi kundan boshlanishini shu yerda o'zgartirishingiz mumkin
     return {
         "challenge_day": 1,
         "challenge_topic": "Kunlik rivojlanish",
